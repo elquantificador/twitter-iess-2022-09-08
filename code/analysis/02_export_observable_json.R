@@ -3,13 +3,14 @@
 # Author: Daniel Sánchez Pazmiño
 # Purpose: Escribir los JSON de los gráficos interactivos del artículo
 #   (Observable Plot) en elquantificador.org: las 20 palabras más
-#   frecuentes y el mapa de los lugares desde donde se publicaron los
-#   tuits. Repite la limpieza de code/analysis/01_describe_tweets_iess.R.
+#   frecuentes, la nube de palabras y el mapa de los lugares desde donde
+#   se publicaron los tuits. Repite la limpieza de
+#   code/analysis/01_describe_tweets_iess.R.
 #   qdap ya no está en CRAN; su conteo, freq_terms(), además borra los
 #   símbolos que [[:punct:]] no quita (|, $, ▮), y aquí se hace lo mismo
-#   con stringr. La nube de palabras se queda como imagen.
+#   con stringr.
 # Inputs:  data/raw/tweets_iess_list.RData, data/raw/provincias.shp
-# Outputs: outputs/observable/grafico1.json, grafico3.json
+# Outputs: outputs/observable/grafico1.json, grafico2.json, grafico3.json
 # ============================================================
 
 # 0. Setup ----
@@ -87,6 +88,25 @@ top_words <- tibble(word = tweet_words) |>
   slice_head(n = 20) |>
   mutate(series = "Frecuencia")
 
+# Nube de palabras: las 50 palabras más frecuentes, contadas igual que en
+# el Gráfico 1. Son las mismas 50 que dibuja wordcloud() con su conteo de
+# tm; ese conteo difiere en una o dos menciones en cuatro palabras. El
+# color sigue la regla de wordcloud() para colores no aleatorios: el tono
+# número ceiling(8 * frecuencia / frecuencia máxima) de la paleta Dark2 de
+# 8 colores.
+
+dark2 <- c(
+  "#1B9E77", "#D95F02", "#7570B3", "#E7298A",
+  "#66A61E", "#E6AB02", "#A6761D", "#666666"
+)
+
+cloud_words <- tibble(palabra = tweet_words) |>
+  filter(palabra != "") |>
+  count(palabra, name = "frecuencia") |>
+  arrange(desc(frecuencia), palabra) |>
+  slice_head(n = 50) |>
+  mutate(color = dark2[ceiling(8 * frecuencia / max(frecuencia))])
+
 # Coordenadas de cada tuit geolocalizado dentro de Ecuador continental y
 # número de tuits por punto. El mapa publicado distingue los puntos con un
 # solo tuit de los que tienen más de uno.
@@ -151,6 +171,21 @@ grafico1 <- list(
   data = top_words |> mutate(panel = "palabras")
 )
 
+grafico2 <- list(
+  id = "twitter-iess-2022-grafico2",
+  kind = "wordcloud",
+  config = list(
+    word = "palabra",
+    value = "frecuencia",
+    color = "color",
+    min_size = 12,
+    max_size = 46,
+    tip_lines = c("{palabra}", "Aparece {frecuencia} veces")
+  ),
+  source_script = script_path,
+  data = cloud_words
+)
+
 grafico3 <- list(
   id = "twitter-iess-2022-grafico3",
   kind = "point-map",
@@ -172,8 +207,8 @@ grafico3 <- list(
 )
 
 walk2(
-  list(grafico1, grafico3),
-  c("grafico1.json", "grafico3.json"),
+  list(grafico1, grafico2, grafico3),
+  c("grafico1.json", "grafico2.json", "grafico3.json"),
   \(payload, file_name) {
     write_json(
       payload,
